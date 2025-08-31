@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Glassmorphism Navigation</title>
+    <style>
+        /* ---------- Base & Background ---------- */
+        * { box-sizing: border-box; }
+        :root{
+            --glass-bg: rgba(255,255,255,0.12);
+            --glass-border: rgba(255,255,255,0.35);
+            --text: #ffffff;
+            --accent: #ffeb3b;
+        }
+
+        html, body {
+            height: 100%;
+        }
+
+        body{
+            margin:0;
+            color:var(--text);
+            font:16px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+            background:
+                radial-gradient(1200px 1200px at 10% 10%, #7b61ff 0%, transparent 45%),
+                radial-gradient(1000px 1000px at 90% 30%, #00e0ff 0%, transparent 40%),
+                linear-gradient(135deg, #0f172a, #111827 60%, #0b1020);
+        }
+
+        /* ---------- Demo layout ---------- */
+        .demo-hero{
+            min-height:100%;
+            display:grid;
+            place-items:center;
+            align-content:center;
+            gap:28px;
+            padding:40px 16px;
+            text-align:center;
+        }
+
+        h1{
+            font-weight:700;
+            margin:0 0 8px;
+            letter-spacing:.3px;
+        }
+
+        .helper{
+            opacity:.75;
+            margin:0;
+        }
+
+        /* ---------- Glass Navigation ---------- */
+        .glass-nav{
+            position:relative;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+
+            /* glassmorphism look */
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 18px;
+            padding: 10px;
+            box-shadow:
+                0 20px 60px rgba(0,0,0,.35),
+                inset 0 1px 0 rgba(255,255,255,.25);
+
+            backdrop-filter: blur(14px) saturate(140%);
+            -webkit-backdrop-filter: blur(14px) saturate(140%);
+        }
+
+        /* Fallback when backdrop-filter isn't supported */
+        @supports not (backdrop-filter: blur(1px)) {
+            .glass-nav{ background: rgba(255,255,255,0.18); }
+        }
+
+        .nav-list{
+            position:relative;
+            display:flex;
+            gap: 6px;
+            padding:0;
+            margin:0;
+            list-style:none;
+        }
+
+        .nav-item a{
+            display:flex;
+            align-items:center;
+            gap:10px;
+            padding:12px 16px;
+            border-radius:12px;
+            text-decoration:none;
+            color:var(--text);
+            font-weight:600;
+            letter-spacing:.2px;
+            white-space:nowrap;
+            transition: transform .2s ease, color .2s ease;
+        }
+
+        .nav-item a:hover{
+            transform: translateY(-2px);
+            color: var(--accent);
+        }
+
+        /* Moving “pill” indicator under active item */
+        .indicator{
+            position:absolute;
+            height:44px;
+            width:90px;              /* will be set precisely by JS */
+            left:10px;               /* initial offset = glass padding */
+            top:50%;
+            transform: translateY(-50%);
+            border-radius:12px;
+            z-index:0;
+
+            background: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,.08));
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,.4),
+                0 8px 24px rgba(0,0,0,.35);
+            transition: transform .28s cubic-bezier(.2,.8,.25,1), width .28s ease;
+            pointer-events:none;
+        }
+
+        /* Keep links above the indicator */
+        .nav-item{ position:relative; z-index:1; }
+
+        /* Active link color */
+        .nav-item.active a{ color: var(--accent); }
+
+        /* ---------- Responsive: turn into bottom bar on narrow screens ---------- */
+        @media (max-width: 640px){
+            .glass-nav{
+                position:fixed;
+                left: 50%;
+                bottom:16px;
+                transform: translateX(-50%);
+                width: calc(100% - 24px);
+            }
+            .nav-list{
+                justify-content:space-between;
+                gap:4px;
+                width:100%;
+            }
+            .nav-item a{
+                gap:8px;
+                padding:12px 12px;
+                font-weight:600;
+            }
+        }
+
+        /* Motion-safe for users who prefer reduced motion */
+        @media (prefers-reduced-motion: reduce){
+            .indicator,
+            .nav-item a{ transition: none !important; }
+        }
+
+    </style>
+</head>
+<body>
+    <main class="demo-hero">
+        <h1>Glassmorphism Navigation</h1>
+
+        <nav class="glass-nav" aria-label="Primary">
+            <ul class="nav-list">
+                <li class="nav-item active"><a href="#" data-name="Home">🏠 <span>Home</span></a></li>
+                <li class="nav-item"><a href="#" data-name="Explore">🔎 <span>Explore</span></a></li>
+                <li class="nav-item"><a href="#" data-name="Projects">📦 <span>Projects</span></a></li>
+            </ul>
+
+            <!-- moving highlight -->
+            <span class="indicator" aria-hidden="true"></span>
+        </nav>
+    </main>
+    <script>
+        /**
+         * Glass nav indicator logic:
+         * - Sizes and positions the indicator under the active item.
+         * - Updates on click and on resize.
+         */
+
+        const nav = document.querySelector(".glass-nav");
+        const list = document.querySelector(".nav-list");
+        const items = document.querySelectorAll(".nav-item");
+        const indicator = document.querySelector(".indicator");
+
+        function moveIndicator(targetItem) {
+            const itemRect = targetItem.getBoundingClientRect();
+            const listRect = list.getBoundingClientRect();
+
+            // Compute width and x-offset relative to the list container
+            const width = itemRect.width;
+            const x = itemRect.left - listRect.left;
+
+            // Apply transforms
+            indicator.style.width = `${width}px`;
+            indicator.style.transform = `translate(${x}px, -50%)`;
+
+            // Active state
+            items.forEach(i => i.classList.remove("active"));
+            targetItem.classList.add("active");
+        }
+
+        // Initialize on load
+        window.addEventListener("load", () => {
+            const active = document.querySelector(".nav-item.active") || items[0];
+            moveIndicator(active);
+        });
+
+        // Recalculate on window resize
+        window.addEventListener("resize", () => {
+            const active = document.querySelector(".nav-item.active") || items[0];
+            moveIndicator(active);
+        });
+
+        // Click handlers (demo: prevent navigation)
+        items.forEach(item => {
+            item.querySelector("a").addEventListener("click", (e) => {
+                e.preventDefault();
+                moveIndicator(item);
+            }); 
+        });
+    </script>
+</body>
+</html>
